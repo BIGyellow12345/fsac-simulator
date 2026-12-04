@@ -1,0 +1,1532 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FSAC 中国大学生无人驾驶方程式 · 离线版无人系统仿真器</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #070b14;
+      --surface: rgba(15, 23, 42, 0.88);
+      --surface-deep: rgba(2, 6, 23, 0.82);
+      --border: #1e293b;
+      --border-soft: rgba(51, 65, 85, 0.7);
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --dim: #64748b;
+      --cyan: #06b6d4;
+      --cyan-light: #22d3ee;
+      --emerald: #10b981;
+      --amber: #f59e0b;
+      --rose: #ef4444;
+    }
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    button {
+      font: inherit;
+      color: inherit;
+      background: none;
+      border: none;
+      cursor: pointer;
+      user-select: none;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: rgba(6, 182, 212, 0.28);
+    }
+    input { font: inherit; touch-action: manipulation; }
+    input[type="range"] {
+      width: 100%;
+      height: 6px;
+      accent-color: var(--cyan);
+      cursor: pointer;
+    }
+    .hidden { display: none !important; }
+
+    /* Header */
+    .topbar {
+      border-bottom: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.96);
+      padding: 12px 16px;
+      z-index: 30;
+    }
+    .topbar-inner {
+      max-width: 1640px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-icon {
+      width: 36px; height: 36px; border-radius: 9px; flex-shrink: 0;
+      background: linear-gradient(135deg, #06b6d4, #2563eb);
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 6px 18px rgba(6, 182, 212, 0.22);
+    }
+    .brand-title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .brand h1 { font-size: 16px; font-weight: 700; color: #fff; letter-spacing: -0.01em; }
+    .tag-chip {
+      font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px;
+      background: rgba(6, 182, 212, 0.14); color: #67e8f9; border: 1px solid rgba(6, 182, 212, 0.32);
+    }
+    .tag-offline {
+      background: rgba(16, 185, 129, 0.14); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.32);
+    }
+    .brand-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    .preset-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .preset-label { font-size: 12px; color: var(--muted); }
+    .preset-btn {
+      padding: 7px 10px; font-size: 12px; font-weight: 500; border-radius: 7px;
+      background: #1e293b; color: #e2e8f0; border: 1px solid #334155;
+      transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
+    }
+    .preset-btn:hover { background: #334155; }
+    .preset-btn.warn-btn { background: rgba(120, 53, 15, 0.45); color: #fcd34d; border-color: rgba(180, 83, 9, 0.6); }
+    .preset-btn.danger-btn { background: rgba(136, 19, 55, 0.48); color: #fda4af; border-color: rgba(190, 18, 60, 0.6); }
+    .preset-btn.active { box-shadow: 0 0 0 2px #22d3ee; filter: brightness(1.12); }
+
+    .global-badge {
+      padding: 6px 12px; border-radius: 7px; font-size: 12px; font-weight: 700;
+      border: 1px solid transparent; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .badge-pass { background: rgba(16, 185, 129, 0.15); color: #34d399; border-color: rgba(16, 185, 129, 0.4); }
+    .badge-warn { background: rgba(245, 158, 11, 0.16); color: #fbbf24; border-color: rgba(245, 158, 11, 0.4); }
+    .badge-fail { background: rgba(239, 68, 68, 0.18); color: #fb7185; border-color: rgba(239, 68, 68, 0.45); }
+
+    /* Main Grid */
+    .workspace {
+      flex: 1;
+      max-width: 1640px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 14px;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+    .col-canvas { order: 1; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+    .col-params { order: 2; }
+
+    @media (min-width: 1024px) {
+      .topbar { position: sticky; top: 0; }
+      .workspace { grid-template-columns: 330px minmax(0, 1fr); align-items: start; }
+      .col-params { order: 1; }
+      .col-canvas { order: 2; }
+    }
+
+    /* Cards */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .panel-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 12px;
+    }
+    .tab-switch {
+      display: inline-flex; gap: 4px; background: #020617;
+      padding: 3px; border-radius: 8px; border: 1px solid var(--border);
+    }
+    .param-tab {
+      padding: 5px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; color: var(--muted);
+    }
+    .param-tab.active { background: #0891b2; color: #fff; }
+    .link-btn { font-size: 12px; color: var(--muted); padding: 4px 6px; }
+    .link-btn:hover { color: var(--cyan-light); }
+
+    .param-list { display: flex; flex-direction: column; gap: 12px; font-size: 12px; }
+    .param-row { display: flex; flex-direction: column; gap: 4px; }
+    .param-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .param-top label { color: #cbd5e1; font-weight: 500; }
+    .param-input-wrap { display: flex; align-items: center; gap: 4px; }
+    .num-input {
+      width: 68px; background: #020617; border: 1px solid #334155; border-radius: 6px;
+      padding: 3px 6px; text-align: right; color: #fff; font-size: 12px;
+    }
+    .num-input:focus { outline: none; border-color: var(--cyan); }
+    .unit-lbl { color: var(--muted); width: 30px; font-size: 11px; }
+    .hint-txt { font-size: 10px; color: var(--dim); }
+
+    /* Summary Grid */
+    .summary-box { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+    .summary-title { font-size: 12px; font-weight: 600; color: #cbd5e1; margin-bottom: 8px; }
+    .mini-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .mini-card {
+      background: var(--surface-deep); border: 1px solid rgba(30, 41, 59, 0.9);
+      border-radius: 8px; padding: 8px;
+    }
+    .mini-lbl { font-size: 11px; color: var(--muted); }
+    .mini-val { font-size: 14px; font-weight: 700; margin-top: 2px; }
+
+    /* KPI Strip */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    @media (min-width: 768px) { .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (min-width: 1280px) { .kpi-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+    .kpi-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 11px; padding: 11px 12px;
+    }
+    .kpi-card.is-bad { border-color: rgba(239, 68, 68, 0.55); background: rgba(136, 19, 55, 0.22); }
+    .kpi-t { font-size: 11px; color: var(--muted); }
+    .kpi-v { font-size: 15px; font-weight: 700; color: #fff; margin-top: 3px; }
+    .kpi-card.is-bad .kpi-v { color: #fb7185; }
+    .kpi-s { font-size: 11px; color: #34d399; margin-top: 2px; }
+    .kpi-card.is-bad .kpi-s { color: #fb7185; }
+
+    /* Stage */
+    .stage-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; overflow: hidden; display: flex; flex-direction: column;
+    }
+    .stage-toolbar {
+      border-bottom: 1px solid var(--border); padding: 10px 12px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; background: #0f172a;
+    }
+    .scene-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+    .scene-tab {
+      padding: 7px 11px; border-radius: 8px; font-size: 12px; font-weight: 500;
+      color: #cbd5e1; background: transparent; transition: background 0.15s;
+    }
+    .scene-tab:hover { background: #1e293b; }
+    .scene-tab.active { background: #0891b2; color: #fff; font-weight: 600; box-shadow: 0 2px 10px rgba(8, 145, 178, 0.35); }
+
+    .ctrl-group { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .chk-lbl { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: #cbd5e1; cursor: pointer; }
+    .btn-primary {
+      padding: 6px 11px; border-radius: 7px; background: #0891b2; color: #fff;
+      font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 5px;
+    }
+    .btn-primary:hover { background: #06b6d4; }
+    .btn-secondary {
+      padding: 6px 10px; border-radius: 7px; background: #1e293b; color: #e2e8f0;
+      border: 1px solid #334155; font-size: 12px; font-weight: 500;
+    }
+    .btn-secondary:hover { background: #334155; }
+
+    .legend-bar {
+      border-bottom: 1px solid rgba(30, 41, 59, 0.8); background: rgba(2, 6, 23, 0.65);
+      padding: 7px 14px; display: flex; flex-wrap: wrap; align-items: center;
+      justify-content: space-between; gap: 8px; font-size: 11px; color: var(--muted);
+    }
+    .legend-items { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+    .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+
+    .canvas-wrap {
+      position: relative; width: 100%; height: 390px; background: #050810;
+    }
+    @media (min-width: 640px) { .canvas-wrap { height: 470px; } }
+    #sim-canvas { width: 100%; height: 100%; display: block; }
+
+    .hud-box {
+      position: absolute; top: 10px; left: 10px; pointer-events: none;
+      background: rgba(2, 6, 23, 0.86); border: 1px solid rgba(30, 41, 59, 0.95);
+      border-radius: 9px; padding: 8px 11px; font-size: 12px;
+      display: flex; flex-direction: column; gap: 3px; max-width: 310px;
+    }
+    .status-pill {
+      position: absolute; top: 10px; right: 10px; pointer-events: none;
+      padding: 6px 11px; border-radius: 8px; font-size: 12px; font-weight: 700;
+      border: 1px solid transparent;
+    }
+    .toast {
+      position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%);
+      pointer-events: none; padding: 6px 14px; border-radius: 999px;
+      background: rgba(15, 23, 42, 0.96); border: 1px solid rgba(6, 182, 212, 0.55);
+      color: #67e8f9; font-size: 12px; font-weight: 500;
+      opacity: 0; transition: opacity 0.2s; white-space: nowrap;
+    }
+    .toast.show { opacity: 1; }
+
+    /* Diagnostics Grid */
+    .diag-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+    @media (min-width: 768px) { .diag-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .sec-title {
+      font-size: 14px; font-weight: 600; color: #fff; margin-bottom: 12px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .diag-list { display: flex; flex-direction: column; gap: 9px; }
+    .diag-card {
+      width: 100%; text-align: left;
+      background: rgba(2, 6, 23, 0.72); border: 1px solid rgba(30, 41, 59, 0.9);
+      border-radius: 9px; padding: 10px 12px;
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .diag-card:hover { background: rgba(30, 41, 59, 0.85); border-color: rgba(6, 182, 212, 0.55); }
+    .diag-name { font-size: 12px; font-weight: 600; color: #e2e8f0; }
+    .diag-jump { font-size: 10px; color: #22d3ee; font-weight: 400; margin-left: 6px; }
+    .diag-detail { font-size: 11px; color: var(--muted); margin-top: 3px; }
+    .pill-sm {
+      font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 5px;
+      border: 1px solid transparent; white-space: nowrap; flex-shrink: 0;
+    }
+
+    .advice-list { display: flex; flex-direction: column; gap: 8px; font-size: 12px; color: #cbd5e1; line-height: 1.6; }
+    .rule-foot {
+      margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--border);
+      font-size: 11px; color: var(--dim); line-height: 1.5;
+    }
+
+    .txt-cyan { color: #22d3ee; }
+    .txt-emerald { color: #34d399; }
+    .txt-amber { color: #fbbf24; }
+    .txt-rose { color: #fb7185; }
+    .txt-white { color: #ffffff; }
+  </style>
+</head>
+<body>
+
+  <!-- Top Header -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z" />
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title-row">
+            <h1>FSAC 无人驾驶方程式 · 无人系统仿真器</h1>
+            <span class="tag-chip">2025 FSAC 规则 · 左红右蓝</span>
+            <span class="tag-chip tag-offline">100% 纯离线单文件</span>
+          </div>
+          <div class="brand-sub">零网络依赖 · 输入实车几何与感知/规控/EBS 参数，直接实跑高速循迹、八字绕环与直线制动</div>
+        </div>
+      </div>
+
+      <div class="preset-bar">
+        <span class="preset-label">无人系统预设：</span>
+        <button type="button" data-preset="fsac_balanced" class="preset-btn">均衡融合车</button>
+        <button type="button" data-preset="fsac_highspeed" class="preset-btn">高速激进规控</button>
+        <button type="button" data-preset="fsac_narrow_fov" class="preset-btn warn-btn">窄视野感知风险</button>
+        <button type="button" data-preset="fsac_slow_steer" class="preset-btn danger-btn">慢转向/高延迟失控</button>
+        <div id="global-badge" class="global-badge badge-pass">● 无人系统全项目达标</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="workspace">
+
+    <!-- Parameters Panel -->
+    <aside class="col-params card">
+      <div class="panel-head">
+        <div class="tab-switch">
+          <button type="button" data-ptab="as" class="param-tab active">无人系统参数</button>
+          <button type="button" data-ptab="chassis" class="param-tab">底盘几何尺寸</button>
+        </div>
+        <button type="button" id="btn-reset-params" class="link-btn">恢复默认</button>
+      </div>
+
+      <div id="panel-as" class="param-list"></div>
+      <div id="panel-chassis" class="param-list hidden"></div>
+
+      <div class="summary-box">
+        <div class="summary-title">无人系统关键指标实时解算</div>
+        <div class="mini-grid">
+          <div class="mini-card">
+            <div class="mini-lbl">2 秒前瞻距离需求</div>
+            <div id="calc-lookahead2s" class="mini-val mono txt-cyan">-- m</div>
+          </div>
+          <div class="mini-card">
+            <div class="mini-lbl">延迟盲跑距离</div>
+            <div id="calc-blinddist" class="mini-val mono txt-amber">-- m</div>
+          </div>
+          <div class="mini-card">
+            <div class="mini-lbl">EBS 总刹停距离</div>
+            <div id="calc-ebsdist" class="mini-val mono txt-emerald">-- m</div>
+          </div>
+          <div class="mini-card">
+            <div class="mini-lbl">外廓最小扫掠直径</div>
+            <div id="calc-douter" class="mini-val mono txt-white">-- m</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Simulation Stage + Diagnostics -->
+    <section class="col-canvas">
+
+      <div class="kpi-grid" id="kpi-strip"></div>
+
+      <div class="stage-card">
+        <div class="stage-toolbar">
+          <div class="scene-tabs" id="scene-tabs">
+            <button type="button" data-scene="trackdrive" class="scene-tab active">高速循迹闭环 (Trackdrive)</button>
+            <button type="button" data-scene="skidpad" class="scene-tab">无人八字绕环 (Skidpad)</button>
+            <button type="button" data-scene="ebs_accel" class="scene-tab">直线加速 & EBS 制动</button>
+            <button type="button" data-scene="hairpin" class="scene-tab">极限发夹弯 (3.0m 宽)</button>
+            <button type="button" data-scene="overview" class="scene-tab">最小转弯包络</button>
+          </div>
+
+          <div class="ctrl-group">
+            <label class="chk-lbl"><input id="chk-fov" type="checkbox" checked /> 感知 FOV</label>
+            <label class="chk-lbl"><input id="chk-envelope" type="checkbox" checked /> 规划路径/包络</label>
+            <button type="button" id="btn-speed" class="btn-secondary mono txt-cyan" title="切换仿真倍速">1.0x</button>
+            <button type="button" id="btn-play-pause" class="btn-primary">
+              <span id="play-icon">❚❚</span> <span id="play-text">暂停</span>
+            </button>
+            <button type="button" id="btn-reset-sim" class="btn-secondary">重置仿真</button>
+          </div>
+        </div>
+
+        <div class="legend-bar">
+          <div class="legend-items">
+            <span class="legend-item"><span class="dot" style="background:#ef4444"></span> 左侧红色锥桶</span>
+            <span class="legend-item"><span class="dot" style="background:#3b82f6"></span> 右侧蓝色锥桶</span>
+            <span class="legend-item"><span class="dot" style="background:#facc15"></span> 终点/切点黄色锥桶</span>
+            <span class="legend-item"><span class="dot" style="background:rgba(16,185,129,0.55);border:1px solid #34d399"></span> 实时感知 FOV</span>
+            <span class="legend-item"><span class="dot" style="background:#22d3ee"></span> Pure Pursuit 预瞄点</span>
+          </div>
+          <div id="live-cone-counter" class="mono" style="color:#cbd5e1">撞桩计数: 0 · 视野内锥桶: 0</div>
+        </div>
+
+        <div class="canvas-wrap">
+          <canvas id="sim-canvas"></canvas>
+          <div id="canvas-hud" class="hud-box"></div>
+          <div id="canvas-status-pill" class="status-pill"></div>
+          <div id="toast-msg" class="toast"></div>
+        </div>
+      </div>
+
+      <div class="diag-grid">
+        <div class="card">
+          <div class="sec-title">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            FSAC 无人动态赛 & 静态车检逐项判定（点击实跑）
+          </div>
+          <div id="event-diagnostics" class="diag-list"></div>
+        </div>
+
+        <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;">
+          <div>
+            <div class="sec-title">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              无人系统（感知 / 规控 / 执行器）调优建议
+            </div>
+            <div id="engineering-advice" class="advice-list"></div>
+          </div>
+          <div class="rule-foot">
+            规则依据：《2025 中国大学生方程式汽车大赛规则》（FSAC 无人车部分）—— 赛道左侧红桶、右侧蓝桶、终点安全停车区黄桶，同侧锥桶最大间距 5m；高速循迹最小轨宽 3.0m、发夹弯最小外径 9m、单圈 200–500m（跑 3 圈）；EBS 干燥赛道平均减速度要求 &gt; 10 m/s² 且无异常横摆；八字绕环圆心距 18.25m、内径 15.25m、外径 21.25m。本文件无任何外部网络依赖，可完全离线运行。
+          </div>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <script>
+    // =========================================================
+    // 1. Official 2025 FSAC Rule Constants & Presets
+    // =========================================================
+    const FSAC_RULES = {
+      minWheelbase: 1525,
+      minTrackRatio: 0.75,
+      minSSF: Math.tan(60 * Math.PI / 180),
+      accelLength: 75.0,
+      accelWidth: 4.9,
+      accelStopZone: 40.0,
+      skidpadCenterDist: 18.25,
+      skidpadInnerDia: 15.25,
+      skidpadOuterDia: 21.25,
+      skidpadWidth: 3.0,
+      trackdriveMinWidth: 3.0,
+      hairpinMinOuterDia: 9.0,
+      maxConeSpacing: 5.0,
+      ebsMinDecel: 10.0,
+      coneRadius: 0.115
+    };
+
+    const PRESETS = {
+      fsac_balanced: {
+        sensorRange: 21, sensorFovDeg: 130, systemLatencyMs: 60,
+        steerRateDegS: 65, targetSpeedKmh: 36, lookaheadM: 5.2,
+        ebsDecel: 11.8, ebsDelayMs: 140,
+        wheelbase: 1550, frontTrack: 1210, rearTrack: 1180,
+        length: 2820, frontOverhang: 640, width: 1400,
+        maxSteerDeg: 34, ackermannPct: 85, cgHeight: 270
+      },
+      fsac_highspeed: {
+        sensorRange: 25, sensorFovDeg: 150, systemLatencyMs: 35,
+        steerRateDegS: 90, targetSpeedKmh: 54, lookaheadM: 7.5,
+        ebsDecel: 13.5, ebsDelayMs: 100,
+        wheelbase: 1560, frontTrack: 1230, rearTrack: 1200,
+        length: 2900, frontOverhang: 680, width: 1420,
+        maxSteerDeg: 34, ackermannPct: 85, cgHeight: 260
+      },
+      fsac_narrow_fov: {
+        sensorRange: 9.5, sensorFovDeg: 68, systemLatencyMs: 95,
+        steerRateDegS: 55, targetSpeedKmh: 40, lookaheadM: 4.5,
+        ebsDecel: 10.8, ebsDelayMs: 180,
+        wheelbase: 1560, frontTrack: 1210, rearTrack: 1180,
+        length: 2860, frontOverhang: 680, width: 1420,
+        maxSteerDeg: 32, ackermannPct: 80, cgHeight: 280
+      },
+      fsac_slow_steer: {
+        sensorRange: 15, sensorFovDeg: 110, systemLatencyMs: 180,
+        steerRateDegS: 24, targetSpeedKmh: 44, lookaheadM: 3.8,
+        ebsDecel: 8.6, ebsDelayMs: 320,
+        wheelbase: 1620, frontTrack: 1240, rearTrack: 1200,
+        length: 3150, frontOverhang: 850, width: 1520,
+        maxSteerDeg: 26, ackermannPct: 70, cgHeight: 330
+      }
+    };
+
+    const AS_PARAM_DEFS = [
+      { key: 'sensorRange', label: '感知有效探测距离', unit: 'm', min: 3, max: 40, step: 0.5, hint: '可直接输入实测值（不受规则限制，照常仿真）' },
+      { key: 'sensorFovDeg', label: '感知水平视场角 FOV', unit: '°', min: 30, max: 360, step: 5, hint: '360° 激光雷达或单目/双目实际水平视场' },
+      { key: 'systemLatencyMs', label: '感知-规控总延迟', unit: 'ms', min: 5, max: 400, step: 5, hint: '端到端采集+推理+规划+CAN下发总耗时' },
+      { key: 'steerRateDegS', label: '转向电机最大角速度', unit: '°/s', min: 10, max: 150, step: 5, hint: '实测前轮转角速率，偏慢也可直接看弯道表现' },
+      { key: 'targetSpeedKmh', label: '目标巡航车速', unit: 'km/h', min: 8, max: 90, step: 1, hint: '按实车设定车速直接跑圈评估' },
+      { key: 'lookaheadM', label: 'Pure Pursuit 前视距离', unit: 'm', min: 1.5, max: 15, step: 0.2, hint: '过短易画龙震荡，过长易切内弯撞桶' },
+      { key: 'ebsDecel', label: 'EBS 平均减速度', unit: 'm/s²', min: 3.0, max: 18.0, step: 0.2, hint: '规则要求 > 10 m/s²，不达标也可照常看刹停位置' },
+      { key: 'ebsDelayMs', label: 'EBS 建压触发延迟', unit: 'ms', min: 20, max: 600, step: 10, hint: '气动/电液紧急制动系统建压时间' }
+    ];
+
+    const CHASSIS_PARAM_DEFS = [
+      { key: 'wheelbase', label: '轴距 Wheelbase', unit: 'mm', min: 1200, max: 2200, step: 5, hint: '规则参考 ≥ 1525 mm（可自由输入实测值）' },
+      { key: 'frontTrack', label: '前轮距 Front Track', unit: 'mm', min: 800, max: 1700, step: 5, hint: '影响稳定与转弯半径' },
+      { key: 'rearTrack', label: '后轮距 Rear Track', unit: 'mm', min: 800, max: 1700, step: 5, hint: '规则参考：小轮距 ≥ 大轮距 75%' },
+      { key: 'length', label: '整车总长 Length', unit: 'mm', min: 1800, max: 4000, step: 10, hint: '含激光雷达支架与前后翼总长' },
+      { key: 'frontOverhang', label: '前悬长度 Front Overhang', unit: 'mm', min: 200, max: 1200, step: 10, hint: '前轴中心至车头最前端' },
+      { key: 'width', label: '整车总宽 Overall Width', unit: 'mm', min: 1000, max: 2000, step: 10, hint: '高速循迹最小轨宽 3.0m' },
+      { key: 'maxSteerDeg', label: '最大内轮转角 Steer', unit: '°', min: 12, max: 50, step: 0.5, hint: '实测极限转角，不足也可直接看撞桩位置' },
+      { key: 'ackermannPct', label: '阿克曼几何比例', unit: '%', min: 0, max: 100, step: 5, hint: '影响低速转向精准度' },
+      { key: 'cgHeight', label: '重心高度 CG Height', unit: 'mm', min: 150, max: 500, step: 5, hint: '影响 60° 倾斜台侧翻稳定性' }
+    ];
+
+    // =========================================================
+    // 2. Trackdrive Closed-Loop Track Generator
+    // =========================================================
+    function buildTrackdriveGeometry() {
+      const ctrl = [
+        [0, 0], [18, 0], [36, 0], [50, 0],
+        [56, 3], [57, 9], [51, 13], [43, 13],
+        [33, 13], [24, 19], [16, 15], [8, 22],
+        [-4, 24], [-14, 19], [-16, 10], [-10, 2]
+      ];
+      const pts = [];
+      const n = ctrl.length;
+      const samplesPerSeg = 18;
+      for (let i = 0; i < n; i++) {
+        const p0 = ctrl[(i - 1 + n) % n];
+        const p1 = ctrl[i];
+        const p2 = ctrl[(i + 1) % n];
+        const p3 = ctrl[(i + 2) % n];
+        for (let j = 0; j < samplesPerSeg; j++) {
+          const t = j / samplesPerSeg;
+          const t2 = t * t, t3 = t2 * t;
+          const x = 0.5 * ((2 * p1[0]) + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3);
+          const y = 0.5 * ((2 * p1[1]) + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3);
+          pts.push({ x, y });
+        }
+      }
+      const halfW = 1.65;
+      const leftCones = [];
+      const rightCones = [];
+      let accumL = 0;
+      let nextConeDist = 0;
+      for (let i = 0; i < pts.length; i++) {
+        const prev = pts[(i - 1 + pts.length) % pts.length];
+        const curr = pts[i];
+        const next = pts[(i + 1) % pts.length];
+        const dx = next.x - prev.x, dy = next.y - prev.y;
+        const len = Math.hypot(dx, dy) || 1;
+        const tx = dx / len, ty = dy / len;
+        curr.tx = tx; curr.ty = ty;
+        curr.nxL = ty; curr.nyL = -tx;
+        curr.nxR = -ty; curr.nyR = tx;
+
+        const ddx = next.x - 2 * curr.x + prev.x;
+        const ddy = next.y - 2 * curr.y + prev.y;
+        const stepLen = Math.hypot(curr.x - prev.x, curr.y - prev.y) || 0.5;
+        const curv = Math.hypot(ddx, ddy) / (stepLen * stepLen);
+        const localHalfW = curv > 0.08 ? 1.50 : halfW;
+        curr.halfW = localHalfW;
+
+        if (i > 0) accumL += stepLen;
+        curr.s = accumL;
+
+        if (accumL >= nextConeDist) {
+          const isStartGate = i < 6;
+          leftCones.push({ x: curr.x + curr.nxL * localHalfW, y: curr.y + curr.nyL * localHalfW, color: isStartGate ? 'yellow' : 'red' });
+          rightCones.push({ x: curr.x + curr.nxR * localHalfW, y: curr.y + curr.nyR * localHalfW, color: isStartGate ? 'yellow' : 'blue' });
+          nextConeDist = accumL + (curv > 0.07 ? 2.8 : 4.4);
+        }
+      }
+      return { pts, cones: [...leftCones, ...rightCones], totalLength: accumL };
+    }
+
+    const TRACKDRIVE = buildTrackdriveGeometry();
+
+    // =========================================================
+    // 3. State
+    // =========================================================
+    const state = {
+      params: { ...PRESETS.fsac_balanced },
+      paramTab: 'as',
+      scene: 'trackdrive',
+      showFov: true,
+      showEnvelope: true,
+      activePreset: 'fsac_balanced',
+      simSpeed: 1.0,
+      playing: true,
+      simTime: 0,
+      lastFrameTs: 0,
+      eval: null,
+      tdCar: {
+        x: 0, y: 0, heading: 0, steer: 0, speed: 6,
+        steerQueue: [], coneHits: 0, lastHitSet: new Set(),
+        lookaheadPt: { x: 5, y: 0 }, visibleCones: 0, steerSaturated: false, maxLatErr: 0
+      }
+    };
+
+    function resetTrackdriveCar() {
+      const p0 = TRACKDRIVE.pts[0];
+      state.tdCar = {
+        x: p0.x, y: p0.y,
+        heading: Math.atan2(p0.ty, p0.tx),
+        steer: 0,
+        speed: Math.min(state.params.targetSpeedKmh / 3.6, 8),
+        steerQueue: [],
+        coneHits: 0,
+        lastHitSet: new Set(),
+        lookaheadPt: { x: p0.x + 5, y: p0.y },
+        visibleCones: 0,
+        steerSaturated: false,
+        maxLatErr: 0
+      };
+    }
+
+    // =========================================================
+    // 4. Evaluation Engine
+    // =========================================================
+    function evaluateSystem(p) {
+      const L = Math.max(0.5, p.wheelbase / 1000);
+      const tf = Math.max(0.4, p.frontTrack / 1000);
+      const tr = Math.max(0.4, p.rearTrack / 1000);
+      const len = Math.max(L + 0.3, p.length / 1000);
+      const fo = Math.max(0.1, p.frontOverhang / 1000);
+      const ro = Math.max(0.2, len - L - fo);
+      const W = Math.max(0.5, p.width / 1000);
+      const cg = Math.max(0.08, p.cgHeight / 1000);
+      const deltaIn = Math.max(0.08, (p.maxSteerDeg * Math.PI) / 180);
+      const ackFactor = 0.88 + 0.12 * (Math.min(100, Math.max(0, p.ackermannPct)) / 100);
+
+      const rInnerFrontWheel = L / Math.tan(deltaIn);
+      const rCenterMin = (rInnerFrontWheel + tf / 2) / ackFactor;
+      const rRearInner = Math.max(0.1, rCenterMin - W / 2);
+      const rOuterSwept = Math.max(Math.hypot(rCenterMin + W / 2, L + fo), Math.hypot(rCenterMin + W / 2, ro));
+      const dOuterSwept = rOuterSwept * 2;
+      const wSweptMin = rOuterSwept - rRearInner;
+
+      const wheelbaseOk = p.wheelbase >= FSAC_RULES.minWheelbase;
+      const trackRatio = Math.min(tf, tr) / Math.max(tf, tr);
+      const trackRatioOk = trackRatio >= FSAC_RULES.minTrackRatio;
+      const ssf = ((tf + tr) / 2) / (2 * cg);
+      const tiltOk = ssf >= FSAC_RULES.minSSF;
+
+      const vMs = Math.max(1, p.targetSpeedKmh / 3.6);
+      const reqLookahead2s = vMs * 2.0;
+      const blindDist = vMs * (p.systemLatencyMs / 1000);
+
+      const ebsDecelSafe = Math.max(0.5, p.ebsDecel);
+      const ebsTestV = Math.max(vMs, 40 / 3.6);
+      const ebsReactDist = ebsTestV * (p.ebsDelayMs / 1000);
+      const ebsBrakeDist = (ebsTestV * ebsTestV) / (2 * ebsDecelSafe);
+      const ebsTotalDist = ebsReactDist + ebsBrakeDist;
+      const ebsDecelOk = p.ebsDecel > FSAC_RULES.ebsMinDecel;
+      const ebsStatus = !ebsDecelOk ? 'fail' : (ebsTotalDist <= 14 ? 'pass' : (ebsTotalDist <= 22 ? 'warn' : 'fail'));
+
+      const perceptionRangeOk = p.sensorRange >= Math.max(11, vMs * 1.3);
+      const perceptionFovOk = p.sensorFovDeg >= 95;
+      let perceptionStatus = 'pass';
+      if (!perceptionRangeOk || p.sensorFovDeg < 80) perceptionStatus = 'fail';
+      else if (!perceptionFovOk || p.sensorRange < reqLookahead2s) perceptionStatus = 'warn';
+
+      let controlStatus = 'pass';
+      if (p.steerRateDegS < 32 || p.systemLatencyMs > 140) controlStatus = 'fail';
+      else if (p.steerRateDegS < 40 || p.systemLatencyMs > 90) controlStatus = 'warn';
+
+      const skidpadMidR = 9.125;
+      const skidpadInnerGap = (skidpadMidR - W / 2) - (FSAC_RULES.skidpadInnerDia / 2) - FSAC_RULES.coneRadius;
+      const skidpadOuterGap = (FSAC_RULES.skidpadOuterDia / 2) - Math.hypot(skidpadMidR + W / 2, L + fo) - FSAC_RULES.coneRadius;
+      const skidpadMinGap = Math.min(skidpadInnerGap, skidpadOuterGap);
+      let skidpadStatus = 'pass';
+      if (rCenterMin > skidpadMidR || skidpadMinGap <= 0 || p.sensorFovDeg < 75) skidpadStatus = 'fail';
+      else if (skidpadMinGap < 0.20 || p.systemLatencyMs > 120) skidpadStatus = 'warn';
+
+      const hairpinGapOuter = (FSAC_RULES.hairpinMinOuterDia / 2) - rOuterSwept - FSAC_RULES.coneRadius;
+      const hairpinWidthGap = FSAC_RULES.trackdriveMinWidth - wSweptMin;
+      let hairpinStatus = 'pass';
+      if (dOuterSwept > FSAC_RULES.hairpinMinOuterDia || wSweptMin > FSAC_RULES.trackdriveMinWidth) hairpinStatus = 'fail';
+      else if (Math.min(hairpinGapOuter, hairpinWidthGap) < 0.15) hairpinStatus = 'warn';
+
+      let trackdriveStatus = 'pass';
+      if (hairpinStatus === 'fail' || perceptionStatus === 'fail' || controlStatus === 'fail') trackdriveStatus = 'fail';
+      else if (hairpinStatus === 'warn' || perceptionStatus === 'warn' || controlStatus === 'warn') trackdriveStatus = 'warn';
+
+      const allPassed = wheelbaseOk && trackRatioOk && tiltOk &&
+        ebsStatus !== 'fail' && perceptionStatus !== 'fail' &&
+        controlStatus !== 'fail' && skidpadStatus !== 'fail' && trackdriveStatus !== 'fail';
+
+      return {
+        L, tf, tr, len, fo, ro, W, cg, deltaIn,
+        rCenterMin, rRearInner, rOuterSwept, dOuterSwept, wSweptMin,
+        wheelbaseOk, trackRatio, trackRatioOk, ssf, tiltOk,
+        vMs, reqLookahead2s, blindDist,
+        ebsTestV, ebsReactDist, ebsBrakeDist, ebsTotalDist, ebsDecelOk, ebsStatus,
+        perceptionRangeOk, perceptionFovOk, perceptionStatus,
+        controlStatus,
+        skidpadInnerGap, skidpadOuterGap, skidpadMinGap, skidpadStatus,
+        hairpinGapOuter, hairpinWidthGap, hairpinStatus,
+        trackdriveStatus, allPassed
+      };
+    }
+
+    // =========================================================
+    // 5. UI Rendering
+    // =========================================================
+    function buildParamGroup(containerId, defs) {
+      const container = document.getElementById(containerId);
+      container.innerHTML = '';
+      defs.forEach(def => {
+        const val = state.params[def.key];
+        const row = document.createElement('div');
+        row.className = 'param-row';
+        row.innerHTML = `
+          <div class="param-top">
+            <label for="num-${def.key}">${def.label}</label>
+            <div class="param-input-wrap">
+              <input id="num-${def.key}" type="number" step="${def.step}" value="${val}" class="num-input mono" />
+              <span class="unit-lbl">${def.unit}</span>
+            </div>
+          </div>
+          <input id="rng-${def.key}" type="range" min="${def.min}" max="${def.max}" step="${def.step}" value="${val}" />
+          <div class="hint-txt">${def.hint}</div>
+        `;
+        container.appendChild(row);
+
+        const rng = row.querySelector(`#rng-${def.key}`);
+        const num = row.querySelector(`#num-${def.key}`);
+        rng.addEventListener('input', (e) => {
+          const parsed = parseFloat(e.target.value);
+          if (Number.isNaN(parsed)) return;
+          state.params[def.key] = parsed;
+          state.activePreset = null;
+          updatePresetHighlight();
+          num.value = parsed;
+          recalculateAndRender();
+        });
+        num.addEventListener('input', (e) => {
+          const parsed = parseFloat(e.target.value);
+          if (Number.isNaN(parsed) || (parsed <= 0 && def.min > 0)) return;
+          state.params[def.key] = parsed;
+          state.activePreset = null;
+          updatePresetHighlight();
+          rng.value = Math.min(def.max, Math.max(def.min, parsed));
+          recalculateAndRender();
+        });
+      });
+    }
+
+    function syncAllInputs() {
+      [...AS_PARAM_DEFS, ...CHASSIS_PARAM_DEFS].forEach(def => {
+        const v = state.params[def.key];
+        const rng = document.getElementById(`rng-${def.key}`);
+        const num = document.getElementById(`num-${def.key}`);
+        if (rng) rng.value = Math.min(def.max, Math.max(def.min, v));
+        if (num) num.value = v;
+      });
+    }
+
+    function statusBadge(status) {
+      if (status === 'pass') return '<span class="pill-sm badge-pass">通过</span>';
+      if (status === 'warn') return '<span class="pill-sm badge-warn">临界警告</span>';
+      return '<span class="pill-sm badge-fail">存在风险</span>';
+    }
+
+    function updateDashboardUI() {
+      const ev = state.eval;
+      const p = state.params;
+
+      const gb = document.getElementById('global-badge');
+      gb.className = 'global-badge ' + (ev.allPassed ? 'badge-pass' : 'badge-fail');
+      gb.textContent = ev.allPassed ? '● 无人系统全项目达标' : '▲ 存在风险（仍可实跑）';
+
+      document.getElementById('calc-lookahead2s').textContent = ev.reqLookahead2s.toFixed(1) + ' m';
+      document.getElementById('calc-blinddist').textContent = ev.blindDist.toFixed(2) + ' m';
+      document.getElementById('calc-ebsdist').textContent = ev.ebsTotalDist.toFixed(1) + ' m';
+      document.getElementById('calc-douter').textContent = ev.dOuterSwept.toFixed(2) + ' m';
+
+      const kpis = [
+        { title: '感知探测与视野', val: `${p.sensorRange}m / ${p.sensorFovDeg}°`, ok: ev.perceptionStatus !== 'fail', sub: ev.perceptionRangeOk ? `满足 ${p.targetSpeedKmh}km/h 前瞻` : '高速探测距离不足' },
+        { title: '转向速率 & 延迟', val: `${p.steerRateDegS}°/s · ${p.systemLatencyMs}ms`, ok: ev.controlStatus !== 'fail', sub: ev.controlStatus === 'pass' ? '急弯打舵响应充足' : '存在滞后或打舵饱和' },
+        { title: 'EBS 紧急制动 (>10m/s²)', val: `${p.ebsDecel.toFixed(1)} m/s²`, ok: ev.ebsDecelOk, sub: ev.ebsDecelOk ? `刹停距离 ${ev.ebsTotalDist.toFixed(1)}m` : '低于 10m/s² 规则红线' },
+        { title: '3.0m 发夹弯外径 (≤9m)', val: `${ev.dOuterSwept.toFixed(2)} m`, ok: ev.hairpinStatus !== 'fail', sub: ev.hairpinStatus !== 'fail' ? `扫掠宽 ${ev.wSweptMin.toFixed(2)}m ≤ 3.0m` : '超出 9m 或 3.0m 通道' },
+        { title: '底盘车检 (轴距/倾斜)', val: `${p.wheelbase}mm · SSF ${ev.ssf.toFixed(2)}`, ok: ev.wheelbaseOk && ev.trackRatioOk && ev.tiltOk, sub: (ev.wheelbaseOk && ev.trackRatioOk && ev.tiltOk) ? '满足 1525mm/75%/60°' : '存在静态车检不合规' }
+      ];
+
+      document.getElementById('kpi-strip').innerHTML = kpis.map(k => `
+        <div class="kpi-card ${k.ok ? '' : 'is-bad'}">
+          <div class="kpi-t">${k.title}</div>
+          <div class="kpi-v mono">${k.val}</div>
+          <div class="kpi-s">${k.sub}</div>
+        </div>
+      `).join('');
+
+      const diagItems = [
+        { scene: 'trackdrive', name: '高速循迹测试（Trackdrive · 3.0m 最小宽 / 3 圈）', status: ev.trackdriveStatus, detail: `感知距离 ${p.sensorRange}m（2秒前瞻需 ${ev.reqLookahead2s.toFixed(1)}m），FOV ${p.sensorFovDeg}°，扫掠宽 ${ev.wSweptMin.toFixed(2)}m。` },
+        { scene: 'ebs_accel', name: 'EBS 紧急制动系统测试（规则 3.3.2 / 7.5）', status: ev.ebsStatus, detail: `平均减速度 ${p.ebsDecel.toFixed(1)} m/s²（要求 > 10 m/s²），建压延迟 ${p.ebsDelayMs}ms，总刹停 ${ev.ebsTotalDist.toFixed(1)}m。` },
+        { scene: 'skidpad', name: '无人八字绕环（FSAC Skidpad · 左红右蓝 + 切点黄桶）', status: ev.skidpadStatus, detail: `内侧距桩桶 ${(ev.skidpadInnerGap*100).toFixed(0)}cm，外侧距桩桶 ${(ev.skidpadOuterGap*100).toFixed(0)}cm，系统盲跑 ${ev.blindDist.toFixed(2)}m。` },
+        { scene: 'ebs_accel', name: '无人直线加速（75m 加速段 + 黄色安全停车区）', status: (ev.ebsDecelOk && ev.wheelbaseOk && ev.trackRatioOk) ? 'pass' : 'fail', detail: `4.9m 通道左右平均余量 ${(((FSAC_RULES.accelWidth - ev.W)/2)*100).toFixed(0)}cm；冲线后需在黄色停车区刹停。` },
+        { scene: 'overview', name: '静态车检与 60° 倾斜台（通用技术规范）', status: (ev.wheelbaseOk && ev.trackRatioOk && ev.tiltOk) ? 'pass' : 'fail', detail: `轴距 ${p.wheelbase}mm（≥1525），轮距比 ${(ev.trackRatio*100).toFixed(1)}%（≥75%），SSF=${ev.ssf.toFixed(2)}（≥1.732）。` }
+      ];
+
+      document.getElementById('event-diagnostics').innerHTML = diagItems.map(item => `
+        <button type="button" data-jump-scene="${item.scene}" class="diag-card">
+          <div>
+            <div class="diag-name">${item.name}<span class="diag-jump">点击实跑 →</span></div>
+            <div class="diag-detail">${item.detail}</div>
+          </div>
+          ${statusBadge(item.status)}
+        </button>
+      `).join('');
+
+      const advice = [];
+      if (!ev.ebsDecelOk) advice.push(`• <strong class="txt-rose">EBS 减速度不达标</strong>：当前 ${p.ebsDecel.toFixed(1)} m/s² 低于 2025 规则 3.3.2 要求的 &gt; 10 m/s²，需提升气瓶/蓄能器压力或增大制动主缸推力。`);
+      if (p.sensorFovDeg < 95) advice.push(`• <strong class="txt-amber">感知 FOV 偏窄</strong>：${p.sensorFovDeg}° 水平视场角在 9m 极限发夹弯中容易丢失内侧红/蓝锥桶，建议采用广角双目或 120°+ 激光雷达前融合。`);
+      if (p.sensorRange < ev.reqLookahead2s) advice.push(`• <strong class="txt-amber">高速前瞻距离不足</strong>：${p.targetSpeedKmh} km/h 下 2 秒路径规划需 ${ev.reqLookahead2s.toFixed(1)}m，当前探测距离仅 ${p.sensorRange}m，建议直道限速或优化远距点云聚类。`);
+      if (p.steerRateDegS < 40) advice.push(`• <strong class="txt-rose">转向电机响应偏慢</strong>：${p.steerRateDegS}°/s 在 3.0m 窄道连续 S 弯及发夹弯易出现转向饱和外抛撞桩，建议提升至 55°/s 以上。`);
+      if (p.systemLatencyMs > 100) advice.push(`• <strong class="txt-rose">感知-规控链路延迟过高</strong>：${p.systemLatencyMs}ms 在当前车速下盲跑 ${ev.blindDist.toFixed(2)}m，建议引入延迟前馈补偿并压缩推理耗时。`);
+      if (ev.hairpinStatus === 'fail') advice.push(`• <strong class="txt-rose">3.0m 无人发夹弯几何超限</strong>：无人高速循迹最小轨宽仅 3.0m，请切换到“底盘几何尺寸”增大最大内轮转角或缩短前悬。`);
+      if (advice.length === 0) {
+        advice.push(`• <strong class="txt-emerald">无人系统匹配度良好</strong>：当前感知视场、延迟、转向速率与 EBS 均满足 2025 FSAC 动态项目要求。`);
+        advice.push(`• 实车联调建议：高速循迹第一圈（建图圈）适当降速至 25–30 km/h 并开启 SLAM 回环检测，第 2–3 圈切换全局最优轨迹提速。`);
+      }
+      document.getElementById('engineering-advice').innerHTML = advice.map(a => `<div>${a}</div>`).join('');
+    }
+
+    // =========================================================
+    // 6. Trackdrive Closed-Loop Pure Pursuit
+    // =========================================================
+    function stepTrackdrive(dt) {
+      const p = state.params;
+      const ev = state.eval;
+      const car = state.tdCar;
+      const pts = TRACKDRIVE.pts;
+
+      let bestIdx = 0, bestD = Infinity;
+      for (let i = 0; i < pts.length; i++) {
+        const d = Math.hypot(pts[i].x - car.x, pts[i].y - car.y);
+        if (d < bestD) { bestD = d; bestIdx = i; }
+      }
+      car.maxLatErr = Math.max(car.maxLatErr * 0.995, bestD);
+
+      const ahead2Idx = (bestIdx + 24) % pts.length;
+      const dAng = Math.abs(Math.atan2(pts[ahead2Idx].ty, pts[ahead2Idx].tx) - Math.atan2(pts[bestIdx].ty, pts[bestIdx].tx));
+      const normAng = dAng > Math.PI ? Math.PI * 2 - dAng : dAng;
+      const maxCornerV = normAng > 0.5 ? 6.2 : (normAng > 0.22 ? 8.8 : ev.vMs);
+      const desiredV = Math.min(ev.vMs, maxCornerV);
+      car.speed += (desiredV - car.speed) * Math.min(1, dt * 2.8);
+
+      const effLookahead = Math.min(p.lookaheadM, Math.max(2.2, p.sensorRange * 0.65));
+      let laIdx = bestIdx, acc = 0;
+      while (acc < effLookahead) {
+        const nxt = (laIdx + 1) % pts.length;
+        acc += Math.hypot(pts[nxt].x - pts[laIdx].x, pts[nxt].y - pts[laIdx].y);
+        laIdx = nxt;
+      }
+      const target = pts[laIdx];
+      car.lookaheadPt = { x: target.x, y: target.y };
+
+      const halfFovRad = (Math.min(360, Math.max(10, p.sensorFovDeg)) * Math.PI / 180) / 2;
+      let visCount = 0;
+      TRACKDRIVE.cones.forEach(cn => {
+        const dx = cn.x - car.x, dy = cn.y - car.y;
+        if (Math.hypot(dx, dy) <= p.sensorRange) {
+          let rel = Math.atan2(dy, dx) - car.heading;
+          while (rel > Math.PI) rel -= Math.PI * 2;
+          while (rel < -Math.PI) rel += Math.PI * 2;
+          if (Math.abs(rel) <= halfFovRad) visCount++;
+        }
+      });
+      car.visibleCones = visCount;
+
+      const dx = target.x - car.x, dy = target.y - car.y;
+      const ld = Math.hypot(dx, dy) || 1;
+      let alpha = Math.atan2(dy, dx) - car.heading;
+      while (alpha > Math.PI) alpha -= Math.PI * 2;
+      while (alpha < -Math.PI) alpha += Math.PI * 2;
+
+      let cmdSteer = visCount >= 2 ? Math.atan2(2 * ev.L * Math.sin(alpha), ld) : car.steer * 0.85;
+      cmdSteer = Math.max(-ev.deltaIn, Math.min(ev.deltaIn, cmdSteer));
+
+      const now = state.simTime;
+      car.steerQueue.push({ t: now + p.systemLatencyMs / 1000, val: cmdSteer });
+      let delayedCmd = cmdSteer;
+      while (car.steerQueue.length > 1 && car.steerQueue[0].t <= now) {
+        delayedCmd = car.steerQueue.shift().val;
+      }
+
+      const maxDeltaStep = (Math.max(5, p.steerRateDegS) * Math.PI / 180) * dt;
+      const diff = delayedCmd - car.steer;
+      car.steerSaturated = Math.abs(diff) > maxDeltaStep * 1.05;
+      car.steer += Math.max(-maxDeltaStep, Math.min(maxDeltaStep, diff));
+
+      car.x += car.speed * Math.cos(car.heading) * dt;
+      car.y += car.speed * Math.sin(car.heading) * dt;
+      car.heading += (car.speed / ev.L) * Math.tan(car.steer) * dt;
+
+      const currHitSet = new Set();
+      TRACKDRIVE.cones.forEach((cn, idx) => {
+        if (pointInCar(cn.x, cn.y, car.x, car.y, car.heading, ev)) {
+          currHitSet.add(idx);
+          if (!car.lastHitSet.has(idx)) car.coneHits++;
+        }
+      });
+      car.lastHitSet = currHitSet;
+
+      if (bestD > 9.0) resetTrackdriveCar();
+    }
+
+    // =========================================================
+    // 7. 2D Canvas Renderer
+    // =========================================================
+    const canvas = document.getElementById('sim-canvas');
+    const ctx = canvas.getContext('2d');
+
+    function resizeCanvas() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function pointInCar(px, py, rx, ry, heading, ev) {
+      const dx = px - rx, dy = py - ry;
+      const c = Math.cos(-heading), s = Math.sin(-heading);
+      const lx = dx * c - dy * s;
+      const ly = dx * s + dy * c;
+      return lx >= -ev.ro - FSAC_RULES.coneRadius && lx <= ev.L + ev.fo + FSAC_RULES.coneRadius &&
+             Math.abs(ly) <= ev.W / 2 + FSAC_RULES.coneRadius;
+    }
+
+    function drawFsacCone(x, y, scale, colorType, detected, hit) {
+      const r = Math.max(2.6, FSAC_RULES.coneRadius * Math.max(1, scale) * 1.45);
+      const fillMap = { red: '#ef4444', blue: '#3b82f6', yellow: '#facc15' };
+      ctx.save();
+      if (detected) {
+        ctx.beginPath(); ctx.arc(x, y, r * 2.1, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(16, 185, 129, 0.25)'; ctx.fill();
+      }
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fillStyle = fillMap[colorType] || '#f97316'; ctx.fill();
+      ctx.beginPath(); ctx.arc(x, y, r * 0.42, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff'; ctx.fill();
+      if (hit) {
+        ctx.beginPath(); ctx.arc(x, y, r * 2.8, 0, Math.PI * 2);
+        ctx.strokeStyle = '#ff2a55'; ctx.lineWidth = 2; ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawSensorFov(cx, cy, headingRad, rangeM, fovDeg, scale) {
+      if (!state.showFov) return;
+      const halfRad = (Math.min(360, Math.max(10, fovDeg)) * Math.PI / 180) / 2;
+      const rPx = Math.max(8, rangeM * Math.max(0.5, scale));
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, rPx, headingRad - halfRad, headingRad + halfRad);
+      ctx.closePath();
+      const grad = ctx.createRadialGradient(cx, cy, 2, cx, cy, rPx);
+      grad.addColorStop(0, 'rgba(16, 185, 129, 0.26)');
+      grad.addColorStop(1, 'rgba(16, 185, 129, 0.03)');
+      ctx.fillStyle = grad; ctx.fill();
+      ctx.strokeStyle = 'rgba(16, 185, 129, 0.45)'; ctx.lineWidth = 1.2; ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawFormulaCar(cx, cy, headingRad, steerRad, scale, p, isColliding) {
+      const sc = Math.max(1, scale);
+      const L = Math.max(0.5, p.wheelbase / 1000) * sc;
+      const tf = Math.max(0.4, p.frontTrack / 1000) * sc;
+      const tr = Math.max(0.4, p.rearTrack / 1000) * sc;
+      const W = Math.max(0.5, p.width / 1000) * sc;
+      const fo = Math.max(0.1, p.frontOverhang / 1000) * sc;
+      const totalLen = Math.max(L + fo + 0.2 * sc, p.length / 1000 * sc);
+      const ro = Math.max(0.2 * sc, totalLen - L - fo);
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(headingRad);
+
+      ctx.strokeStyle = isColliding ? 'rgba(239,68,68,0.9)' : 'rgba(6,182,212,0.45)';
+      ctx.lineWidth = 1.2; ctx.setLineDash([3, 3]);
+      ctx.strokeRect(-ro, -W / 2, totalLen, W);
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = isColliding ? '#991b1b' : '#0f172a';
+      ctx.strokeStyle = isColliding ? '#f87171' : '#06b6d4';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(L + fo * 0.72, -W * 0.14);
+      ctx.lineTo(L * 0.45, -W * 0.25);
+      ctx.lineTo(-ro * 0.6, -W * 0.22);
+      ctx.lineTo(-ro * 0.6, W * 0.22);
+      ctx.lineTo(L * 0.45, W * 0.25);
+      ctx.lineTo(L + fo * 0.72, W * 0.14);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(L + fo * 0.55, -W / 2, fo * 0.45, W);
+      ctx.fillRect(-ro, -W * 0.42, ro * 0.55, W * 0.84);
+
+      const wheelLen = 0.46 * sc, wheelW = 0.19 * sc;
+      const drawWheel = (wx, wy, ang) => {
+        ctx.save(); ctx.translate(wx, wy); ctx.rotate(ang);
+        ctx.fillStyle = '#020617'; ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1;
+        ctx.fillRect(-wheelLen / 2, -wheelW / 2, wheelLen, wheelW);
+        ctx.strokeRect(-wheelLen / 2, -wheelW / 2, wheelLen, wheelW);
+        ctx.restore();
+      };
+      drawWheel(0, -tr / 2, 0);
+      drawWheel(0, tr / 2, 0);
+      drawWheel(L, -tf / 2, steerRad);
+      drawWheel(L, tf / 2, steerRad);
+
+      ctx.beginPath(); ctx.arc(L * 0.52, 0, Math.max(2.5, 0.11 * sc), 0, Math.PI * 2);
+      ctx.fillStyle = isColliding ? '#ef4444' : '#38bdf8'; ctx.fill();
+      ctx.restore();
+    }
+
+    function setPill(pill, status, text) {
+      pill.className = 'status-pill ' + (status === 'pass' ? 'badge-pass' : (status === 'warn' ? 'badge-warn' : 'badge-fail'));
+      pill.textContent = text;
+    }
+
+    function renderScene() {
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      if (!w || !h || w < 40 || h < 40 || !state.eval) return;
+      try {
+        ctx.clearRect(0, 0, w, h);
+        ctx.strokeStyle = 'rgba(30, 41, 59, 0.35)';
+        ctx.lineWidth = 1;
+        for (let gx = 0; gx < w; gx += 40) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, h); ctx.stroke(); }
+        for (let gy = 0; gy < h; gy += 40) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke(); }
+
+        const ev = state.eval;
+        const p = state.params;
+        const hud = document.getElementById('canvas-hud');
+        const pill = document.getElementById('canvas-status-pill');
+        const counter = document.getElementById('live-cone-counter');
+
+        if (state.scene === 'trackdrive') drawTrackdriveScene(w, h, ev, p, hud, pill, counter);
+        else if (state.scene === 'skidpad') drawSkidpadScene(w, h, ev, p, hud, pill, counter);
+        else if (state.scene === 'ebs_accel') drawEbsAccelScene(w, h, ev, p, hud, pill, counter);
+        else if (state.scene === 'hairpin') drawHairpinScene(w, h, ev, p, hud, pill, counter);
+        else drawOverviewScene(w, h, ev, p, hud, pill, counter);
+      } catch (err) {
+        console.error('renderScene error:', err);
+      }
+    }
+
+    function drawTrackdriveScene(w, h, ev, p, hud, pill, counter) {
+      const minX = -22, maxX = 64, minY = -8, maxY = 30;
+      const scale = Math.max(1, Math.min((w - 36) / (maxX - minX), (h - 46) / (maxY - minY)));
+      const ox = (w - (maxX - minX) * scale) / 2 - minX * scale;
+      const oy = (h - (maxY - minY) * scale) / 2 - minY * scale;
+      const toSx = x => ox + x * scale;
+      const toSy = y => oy + y * scale;
+
+      if (state.showEnvelope) {
+        ctx.beginPath();
+        TRACKDRIVE.pts.forEach((pt, idx) => idx === 0 ? ctx.moveTo(toSx(pt.x), toSy(pt.y)) : ctx.lineTo(toSx(pt.x), toSy(pt.y)));
+        ctx.closePath();
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.22)'; ctx.lineWidth = 2; ctx.setLineDash([4, 4]); ctx.stroke(); ctx.setLineDash([]);
+      }
+
+      const car = state.tdCar;
+      const carSx = toSx(car.x), carSy = toSy(car.y);
+      const lidarX = car.x + ev.L * 0.55 * Math.cos(car.heading);
+      const lidarY = car.y + ev.L * 0.55 * Math.sin(car.heading);
+      drawSensorFov(toSx(lidarX), toSy(lidarY), car.heading, p.sensorRange, p.sensorFovDeg, scale);
+
+      const halfFovRad = (Math.min(360, Math.max(10, p.sensorFovDeg)) * Math.PI / 180) / 2;
+      TRACKDRIVE.cones.forEach((cn, idx) => {
+        const dx = cn.x - lidarX, dy = cn.y - lidarY;
+        let rel = Math.atan2(dy, dx) - car.heading;
+        while (rel > Math.PI) rel -= Math.PI * 2;
+        while (rel < -Math.PI) rel += Math.PI * 2;
+        const detected = Math.hypot(dx, dy) <= p.sensorRange && Math.abs(rel) <= halfFovRad;
+        drawFsacCone(toSx(cn.x), toSy(cn.y), scale, cn.color, detected, car.lastHitSet.has(idx));
+      });
+
+      if (state.showEnvelope) {
+        const lx = toSx(car.lookaheadPt.x), ly = toSy(car.lookaheadPt.y);
+        ctx.beginPath(); ctx.moveTo(carSx, carSy); ctx.lineTo(lx, ly);
+        ctx.strokeStyle = 'rgba(34, 211, 238, 0.7)'; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.beginPath(); ctx.arc(lx, ly, 4, 0, Math.PI * 2); ctx.fillStyle = '#22d3ee'; ctx.fill();
+      }
+
+      drawFormulaCar(carSx, carSy, car.heading, car.steer, scale, p, car.lastHitSet.size > 0);
+      counter.textContent = `撞桩计数: ${car.coneHits} · 视野内锥桶: ${car.visibleCones} · 转向饱和: ${car.steerSaturated ? '是' : '否'}`;
+      hud.innerHTML = `
+        <div class="txt-white" style="font-weight:600">高速循迹闭环仿真 (Pure Pursuit)</div>
+        <div>实时车速: <span class="mono txt-cyan" style="font-weight:700">${(car.speed*3.6).toFixed(1)} km/h</span> · 舵角: <span class="mono txt-white">${(car.steer*180/Math.PI).toFixed(1)}°</span></div>
+        <div>视野感知锥桶: <span class="mono ${car.visibleCones >= 4 ? 'txt-emerald' : 'txt-rose'}" style="font-weight:700">${car.visibleCones} 个</span> · 累计撞桩: <span class="mono ${car.coneHits === 0 ? 'txt-emerald' : 'txt-rose'}" style="font-weight:700">${car.coneHits}</span></div>
+      `;
+      const st = car.coneHits > 0 ? 'fail' : ev.trackdriveStatus;
+      setPill(pill, st, car.coneHits > 0 ? `✕ 仿真发生撞桩 (${car.coneHits} 次)` : (st === 'pass' ? '✓ 无人高速循迹稳定通过' : '⚠ 存在感知/打舵临界风险'));
+    }
+
+    function drawSkidpadScene(w, h, ev, p, hud, pill, counter) {
+      const scale = Math.max(1, Math.min(w / (18.25 + 21.25 + 4), h / (21.25 + 4)));
+      const midX = w / 2, midY = h / 2;
+      const cOffset = (18.25 / 2) * scale;
+      const rIn = 7.625 * scale, rOut = 10.625 * scale, rMid = 9.125 * scale;
+      const leftC = { x: midX - cOffset, y: midY };
+      const rightC = { x: midX + cOffset, y: midY };
+
+      [leftC, rightC].forEach(c => {
+        ctx.beginPath(); ctx.arc(c.x, c.y, rOut, 0, Math.PI * 2); ctx.fillStyle = 'rgba(30, 41, 59, 0.5)'; ctx.fill();
+        ctx.beginPath(); ctx.arc(c.x, c.y, rIn, 0, Math.PI * 2); ctx.fillStyle = '#050810'; ctx.fill();
+        ctx.beginPath(); ctx.arc(c.x, c.y, rMid, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.setLineDash([4, 4]); ctx.stroke(); ctx.setLineDash([]);
+      });
+
+      const cones = [];
+      for (let i = 0; i < 17; i++) {
+        const a = (i / 17) * Math.PI * 2;
+        cones.push({ x: rightC.x + Math.cos(a) * rIn, y: rightC.y + Math.sin(a) * rIn, color: 'blue' });
+        cones.push({ x: leftC.x + Math.cos(a) * rIn, y: leftC.y + Math.sin(a) * rIn, color: 'red' });
+      }
+      for (let i = 0; i < 13; i++) {
+        const a = (i / 13) * Math.PI * 2;
+        const rx = rightC.x + Math.cos(a) * rOut, ry = rightC.y + Math.sin(a) * rOut;
+        if (Math.hypot(rx - leftC.x, ry - leftC.y) > rOut - 0.5 * scale) cones.push({ x: rx, y: ry, color: 'red' });
+        const lx = leftC.x + Math.cos(a) * rOut, ly = leftC.y + Math.sin(a) * rOut;
+        if (Math.hypot(lx - rightC.x, ly - rightC.y) > rOut - 0.5 * scale) cones.push({ x: lx, y: ly, color: 'blue' });
+      }
+      cones.push({ x: midX, y: midY - 1.5 * scale, color: 'yellow' });
+      cones.push({ x: midX, y: midY + 1.5 * scale, color: 'yellow' });
+
+      const actualR = Math.max(9.125, ev.rCenterMin);
+      const t = (state.simTime * 1.1) % (Math.PI * 4);
+      let carX, carY, heading, steerAngle;
+      if (t < Math.PI * 2) {
+        const a = Math.PI + t;
+        carX = rightC.x + Math.cos(a) * actualR * scale; carY = rightC.y + Math.sin(a) * actualR * scale;
+        heading = a + Math.PI / 2; steerAngle = Math.atan(ev.L / actualR);
+      } else {
+        const a = -(t - Math.PI * 2);
+        carX = leftC.x + Math.cos(a) * actualR * scale; carY = leftC.y + Math.sin(a) * actualR * scale;
+        heading = a - Math.PI / 2; steerAngle = -Math.atan(ev.L / actualR);
+      }
+
+      drawSensorFov(carX, carY, heading, p.sensorRange, p.sensorFovDeg, scale);
+
+      let vis = 0, anyHit = false;
+      const halfFovRad = (Math.min(360, Math.max(10, p.sensorFovDeg)) * Math.PI / 180) / 2;
+      cones.forEach(cn => {
+        const dx = (cn.x - carX) / scale, dy = (cn.y - carY) / scale;
+        let rel = Math.atan2(dy, dx) - heading;
+        while (rel > Math.PI) rel -= Math.PI * 2;
+        while (rel < -Math.PI) rel += Math.PI * 2;
+        const det = Math.hypot(dx, dy) <= p.sensorRange && Math.abs(rel) <= halfFovRad;
+        if (det) vis++;
+        const hit = pointInCar((cn.x - midX)/scale, (cn.y - midY)/scale, (carX - midX)/scale, (carY - midY)/scale, heading, ev);
+        if (hit) anyHit = true;
+        drawFsacCone(cn.x, cn.y, scale, cn.color, det, hit);
+      });
+
+      drawFormulaCar(carX, carY, heading, steerAngle, scale, p, anyHit || ev.skidpadStatus === 'fail');
+      counter.textContent = `视野内锥桶: ${vis} · 八字最小间隙: ${(ev.skidpadMinGap*100).toFixed(0)} cm`;
+      hud.innerHTML = `
+        <div class="txt-white" style="font-weight:600">无人八字绕环 (2025 FSAC 规则 6.4)</div>
+        <div>圆心距 18.25m · 内径 15.25m · 外径 21.25m</div>
+        <div>视野内锥桶: <span class="mono txt-emerald" style="font-weight:700">${vis} 个</span> · 延迟盲跑: <span class="mono txt-amber">${ev.blindDist.toFixed(2)}m</span></div>
+      `;
+      setPill(pill, ev.skidpadStatus, ev.skidpadStatus === 'pass' ? '✓ 无人八字绕环可稳定通过' : (ev.skidpadStatus === 'warn' ? '⚠ 间隙或延迟偏紧' : '✕ 撞桩或感知视野不足'));
+    }
+
+    function drawEbsAccelScene(w, h, ev, p, hud, pill, counter) {
+      const totalMeters = 115;
+      const scale = Math.max(1, Math.min((w - 50) / totalMeters, h / 14));
+      const startX = 28, midY = h * 0.54, halfW = (4.9 / 2) * scale;
+
+      ctx.fillStyle = 'rgba(30, 41, 59, 0.5)'; ctx.fillRect(startX, midY - halfW, 75 * scale, halfW * 2);
+      ctx.fillStyle = 'rgba(250, 204, 21, 0.08)'; ctx.fillRect(startX + 75 * scale, midY - halfW, 40 * scale, halfW * 2);
+      ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
+      ctx.beginPath(); ctx.moveTo(startX + 75 * scale, midY - halfW - 14); ctx.lineTo(startX + 75 * scale, midY + halfW + 14); ctx.stroke();
+      ctx.setLineDash([]);
+
+      const cycle = state.simTime % 7.5;
+      let xm = 0, currV = 0, braking = false;
+      if (cycle < 4.0) {
+        const u = cycle / 4.0;
+        xm = u * 75; currV = ev.ebsTestV * Math.min(1, u * 1.4);
+      } else {
+        braking = true;
+        const tb = cycle - 4.0, tDelay = p.ebsDelayMs / 1000;
+        if (tb < tDelay) { xm = 75 + ev.ebsTestV * tb; currV = ev.ebsTestV; }
+        else {
+          const td = tb - tDelay, dec = Math.max(0.5, p.ebsDecel);
+          const te = Math.min(td, ev.ebsTestV / dec);
+          xm = 75 + ev.ebsReactDist + ev.ebsTestV * te - 0.5 * dec * te * te;
+          currV = Math.max(0, ev.ebsTestV - dec * te);
+        }
+      }
+
+      const carSx = startX + Math.min(totalMeters - 2, xm) * scale;
+      drawSensorFov(carSx, midY, 0, p.sensorRange, p.sensorFovDeg, scale);
+
+      let vis = 0;
+      for (let d = 0; d <= 115; d += 5) {
+        const cx = startX + d * scale, isStop = d > 75;
+        const det = d >= xm && d <= xm + p.sensorRange;
+        if (det) vis += 2;
+        drawFsacCone(cx, midY - halfW, scale, isStop ? 'yellow' : 'red', det, false);
+        drawFsacCone(cx, midY + halfW, scale, isStop ? 'yellow' : 'blue', det, false);
+      }
+
+      const stopX = startX + Math.min(115, 75 + ev.ebsTotalDist) * scale;
+      ctx.strokeStyle = ev.ebsDecelOk ? '#10b981' : '#ef4444'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(stopX, midY - halfW - 10); ctx.lineTo(stopX, midY + halfW + 10); ctx.stroke();
+
+      ctx.fillStyle = '#94a3b8'; ctx.font = '11px system-ui, sans-serif';
+      ctx.fillText('起点 0m', startX, midY - halfW - 18);
+      ctx.fillStyle = '#facc15'; ctx.fillText('75m 计时线 / EBS 触发', startX + 75 * scale - 55, midY - halfW - 18);
+      ctx.fillStyle = ev.ebsDecelOk ? '#34d399' : '#f87171';
+      ctx.fillText(`预计刹停 (+${ev.ebsTotalDist.toFixed(1)}m)`, Math.min(w - 110, stopX - 30), midY + halfW + 22);
+
+      drawFormulaCar(carSx, midY, 0, 0, scale * 1.4, p, !ev.ebsDecelOk && braking);
+      counter.textContent = `当前车速: ${(currV*3.6).toFixed(1)} km/h · 视野内锥桶: ${vis}`;
+      hud.innerHTML = `
+        <div class="txt-white" style="font-weight:600">直线加速 & EBS 紧急制动 (规则 3.3.2 / 7.5)</div>
+        <div>测试初速: <span class="mono txt-white">${(ev.ebsTestV*3.6).toFixed(0)} km/h</span> · 减速度: <span class="mono ${ev.ebsDecelOk ? 'txt-emerald' : 'txt-rose'}" style="font-weight:700">${p.ebsDecel.toFixed(1)} m/s²</span> (要求 &gt;10)</div>
+        <div>建压盲跑 ${ev.ebsReactDist.toFixed(1)}m + 制动 ${ev.ebsBrakeDist.toFixed(1)}m = <span class="mono txt-cyan" style="font-weight:700">${ev.ebsTotalDist.toFixed(1)} m</span></div>
+      `;
+      setPill(pill, ev.ebsStatus, ev.ebsDecelOk ? '✓ EBS 减速度与停车区达标' : '✕ EBS 减速度低于 10 m/s² 红线');
+    }
+
+    function drawHairpinScene(w, h, ev, p, hud, pill, counter) {
+      const scale = Math.max(1, Math.min(w / 18, h / 12.5));
+      const cx = w * 0.62, cy = h * 0.5;
+      const rOut = 4.5 * scale, rIn = 1.5 * scale, straightLen = 7.0 * scale;
+
+      ctx.beginPath();
+      ctx.moveTo(cx - straightLen, cy - rOut); ctx.lineTo(cx, cy - rOut);
+      ctx.arc(cx, cy, rOut, -Math.PI / 2, Math.PI / 2);
+      ctx.lineTo(cx - straightLen, cy + rOut); ctx.lineTo(cx - straightLen, cy + rIn);
+      ctx.lineTo(cx, cy + rIn); ctx.arc(cx, cy, rIn, Math.PI / 2, -Math.PI / 2, true);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(30, 41, 59, 0.5)'; ctx.fill();
+
+      const cones = [];
+      for (let i = 0; i <= 10; i++) {
+        const a = -Math.PI / 2 + (i / 10) * Math.PI;
+        cones.push({ x: cx + Math.cos(a) * rOut, y: cy + Math.sin(a) * rOut, color: 'red' });
+      }
+      for (let i = 0; i <= 4; i++) {
+        const a = -Math.PI / 2 + (i / 4) * Math.PI;
+        cones.push({ x: cx + Math.cos(a) * rIn, y: cy + Math.sin(a) * rIn, color: 'blue' });
+      }
+      for (let d = 1.6; d <= 6.4; d += 1.6) {
+        cones.push({ x: cx - d * scale, y: cy - rOut, color: 'red' });
+        cones.push({ x: cx - d * scale, y: cy + rOut, color: 'red' });
+        cones.push({ x: cx - d * scale, y: cy - rIn, color: 'blue' });
+        cones.push({ x: cx - d * scale, y: cy + rIn, color: 'blue' });
+      }
+
+      const rTurn = ev.rCenterMin * scale;
+      const phase = (state.simTime * 1.1) % 6.0;
+      let carX, carY, heading, steerAngle;
+      if (phase < 1.5) {
+        const u = phase / 1.5;
+        carX = (cx - straightLen * 0.85) + u * (straightLen * 0.85); carY = cy - rTurn; heading = 0; steerAngle = 0;
+      } else if (phase < 4.5) {
+        const u = (phase - 1.5) / 3.0;
+        const a = -Math.PI / 2 + u * Math.PI;
+        carX = cx + Math.cos(a) * rTurn; carY = cy + Math.sin(a) * rTurn; heading = a + Math.PI / 2; steerAngle = ev.deltaIn;
+      } else {
+        const u = (phase - 4.5) / 1.5;
+        carX = cx - u * (straightLen * 0.85); carY = cy + rTurn; heading = Math.PI; steerAngle = 0;
+      }
+
+      drawSensorFov(carX, carY, heading, p.sensorRange, p.sensorFovDeg, scale);
+      if (state.showEnvelope) {
+        ctx.beginPath(); ctx.arc(cx, cy, ev.rOuterSwept * scale, -Math.PI / 2, Math.PI / 2);
+        ctx.strokeStyle = ev.dOuterSwept <= 9.0 ? '#10b981' : '#ef4444'; ctx.lineWidth = 2; ctx.stroke();
+      }
+
+      let anyHit = false, vis = 0;
+      const halfFovRad = (Math.min(360, Math.max(10, p.sensorFovDeg)) * Math.PI / 180) / 2;
+      cones.forEach(cn => {
+        const dx = (cn.x - carX) / scale, dy = (cn.y - carY) / scale;
+        let rel = Math.atan2(dy, dx) - heading;
+        while (rel > Math.PI) rel -= Math.PI * 2;
+        while (rel < -Math.PI) rel += Math.PI * 2;
+        const det = Math.hypot(dx, dy) <= p.sensorRange && Math.abs(rel) <= halfFovRad;
+        if (det) vis++;
+        const hit = pointInCar((cn.x - cx)/scale, (cn.y - cy)/scale, (carX - cx)/scale, (carY - cy)/scale, heading, ev);
+        if (hit) anyHit = true;
+        drawFsacCone(cn.x, cn.y, scale, cn.color, det, hit);
+      });
+
+      drawFormulaCar(carX, carY, heading, steerAngle, scale, p, anyHit || ev.hairpinStatus === 'fail');
+      counter.textContent = `视野内锥桶: ${vis} · 扫掠宽: ${ev.wSweptMin.toFixed(2)}m / 3.0m`;
+      hud.innerHTML = `
+        <div class="txt-white" style="font-weight:600">FSAC 3.0m 窄道极限发夹弯 (规则 9.2.1)</div>
+        <div>外廓扫掠直径: <span class="mono ${ev.dOuterSwept <= 9.0 ? 'txt-emerald' : 'txt-rose'}" style="font-weight:700">${ev.dOuterSwept.toFixed(2)} m</span> / 9.00 m</div>
+        <div>通道扫掠宽度: <span class="mono ${ev.wSweptMin <= 3.0 ? 'txt-cyan' : 'txt-rose'}" style="font-weight:700">${ev.wSweptMin.toFixed(2)} m</span> / 3.00 m</div>
+      `;
+      setPill(pill, ev.hairpinStatus, ev.hairpinStatus === 'pass' ? '✓ 满足 3.0m 窄道发夹弯几何' : (ev.hairpinStatus === 'warn' ? '⚠ 通道间隙偏紧' : '✕ 扫掠超限撞桩'));
+    }
+
+    function drawOverviewScene(w, h, ev, p, hud, pill, counter) {
+      const maxR = Math.max(5.2, ev.rOuterSwept + 0.6);
+      const scale = Math.max(1, Math.min(w, h) * 0.42 / maxR);
+      const cx = w * 0.52, cy = h * 0.54;
+
+      ctx.beginPath(); ctx.arc(cx, cy, 4.5 * scale, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(249, 115, 22, 0.85)'; ctx.lineWidth = 2; ctx.setLineDash([8, 6]); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(249, 115, 22, 0.05)'; ctx.fill();
+
+      if (state.showEnvelope) {
+        ctx.beginPath(); ctx.arc(cx, cy, ev.rOuterSwept * scale, 0, Math.PI * 2);
+        ctx.strokeStyle = ev.dOuterSwept <= 9.0 ? '#10b981' : '#ef4444'; ctx.lineWidth = 2.5; ctx.stroke();
+        ctx.beginPath(); ctx.arc(cx, cy, ev.rRearInner * scale, 0, Math.PI * 2);
+        ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2; ctx.stroke();
+      }
+
+      const theta = state.simTime * 0.7;
+      const rx = cx + Math.cos(theta) * ev.rCenterMin * scale;
+      const ry = cy + Math.sin(theta) * ev.rCenterMin * scale;
+      drawSensorFov(rx, ry, theta + Math.PI / 2, Math.min(p.sensorRange, 6), p.sensorFovDeg, scale);
+      drawFormulaCar(rx, ry, theta + Math.PI / 2, ev.deltaIn, scale, p, ev.dOuterSwept > 9.0);
+
+      counter.textContent = `最小中心半径: ${ev.rCenterMin.toFixed(2)}m · 外径: ${ev.dOuterSwept.toFixed(2)}m`;
+      hud.innerHTML = `
+        <div class="txt-white" style="font-weight:600">最小转弯包络校核</div>
+        <div>外廓扫掠直径: <span class="mono txt-cyan" style="font-weight:700">${ev.dOuterSwept.toFixed(2)} m</span> (规则上限 9.00m)</div>
+        <div>扫掠通道宽度: <span class="mono txt-emerald" style="font-weight:700">${ev.wSweptMin.toFixed(2)} m</span> (无人上限 3.00m)</div>
+      `;
+      setPill(pill, ev.hairpinStatus, ev.hairpinStatus === 'pass' ? '✓ 转向几何包络达标' : '✕ 超出规则转向外径/宽度');
+    }
+
+    // =========================================================
+    // 8. Loop, Toast & Init (Zero External Dependency)
+    // =========================================================
+    function recalculateAndRender() {
+      state.eval = evaluateSystem(state.params);
+      updateDashboardUI();
+      renderScene();
+    }
+
+    function updateTabsUI() {
+      document.querySelectorAll('.scene-tab').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.scene === state.scene);
+      });
+      document.querySelectorAll('.param-tab').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.ptab === state.paramTab);
+      });
+      document.getElementById('panel-as').classList.toggle('hidden', state.paramTab !== 'as');
+      document.getElementById('panel-chassis').classList.toggle('hidden', state.paramTab !== 'chassis');
+    }
+
+    function updatePresetHighlight() {
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.preset === state.activePreset);
+      });
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast-msg');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
+    }
+
+    function tick(ts) {
+      if (!state.lastFrameTs) state.lastFrameTs = ts;
+      const dt = Math.min(0.04, (ts - state.lastFrameTs) / 1000);
+      state.lastFrameTs = ts;
+      if (state.playing && state.eval) {
+        const scaledDt = dt * state.simSpeed;
+        state.simTime += scaledDt;
+        if (state.scene === 'trackdrive') {
+          const subSteps = state.simSpeed > 1 ? 2 : 1;
+          for (let i = 0; i < subSteps; i++) stepTrackdrive(scaledDt / subSteps);
+        }
+        renderScene();
+      }
+      requestAnimationFrame(tick);
+    }
+
+    window.addEventListener('resize', () => { resizeCanvas(); renderScene(); });
+
+    let appInitialized = false;
+    function initApp() {
+      if (appInitialized) return;
+      appInitialized = true;
+
+      buildParamGroup('panel-as', AS_PARAM_DEFS);
+      buildParamGroup('panel-chassis', CHASSIS_PARAM_DEFS);
+      resetTrackdriveCar();
+
+      const presetNames = {
+        fsac_balanced: '已切换：均衡融合车',
+        fsac_highspeed: '已切换：高速激进规控',
+        fsac_narrow_fov: '已切换：窄视野感知风险',
+        fsac_slow_steer: '已切换：慢转向/高延迟失控'
+      };
+      const sceneNames = {
+        trackdrive: '高速循迹闭环 (Trackdrive)',
+        skidpad: '无人八字绕环 (Skidpad)',
+        ebs_accel: '直线加速 & EBS 制动',
+        hairpin: '极限发夹弯 (3.0m 宽)',
+        overview: '最小转弯包络'
+      };
+
+      document.addEventListener('click', (e) => {
+        const sceneBtn = e.target.closest('.scene-tab');
+        if (sceneBtn && sceneBtn.dataset.scene) {
+          state.scene = sceneBtn.dataset.scene;
+          state.playing = true;
+          document.getElementById('play-icon').textContent = '❚❚';
+          document.getElementById('play-text').textContent = '暂停';
+          updateTabsUI();
+          renderScene();
+          showToast('已切换项目：' + (sceneNames[state.scene] || state.scene));
+          return;
+        }
+        const diagBtn = e.target.closest('.diag-card');
+        if (diagBtn && diagBtn.dataset.jumpScene) {
+          state.scene = diagBtn.dataset.jumpScene;
+          state.playing = true;
+          state.simTime = 0;
+          if (state.scene === 'trackdrive') resetTrackdriveCar();
+          document.getElementById('play-icon').textContent = '❚❚';
+          document.getElementById('play-text').textContent = '暂停';
+          updateTabsUI();
+          renderScene();
+          document.getElementById('sim-canvas').scrollIntoView({ behavior: 'smooth', block: 'center' });
+          showToast('正在用实车数据运行：' + (sceneNames[state.scene] || state.scene));
+          return;
+        }
+        const paramBtn = e.target.closest('.param-tab');
+        if (paramBtn && paramBtn.dataset.ptab) {
+          state.paramTab = paramBtn.dataset.ptab;
+          updateTabsUI();
+          return;
+        }
+        const presetBtn = e.target.closest('.preset-btn');
+        if (presetBtn && presetBtn.dataset.preset) {
+          const key = presetBtn.dataset.preset;
+          if (!PRESETS[key]) return;
+          state.params = { ...PRESETS[key] };
+          state.activePreset = key;
+          syncAllInputs();
+          updatePresetHighlight();
+          resetTrackdriveCar();
+          recalculateAndRender();
+          showToast(presetNames[key] || '已切换预设');
+          return;
+        }
+      });
+
+      document.getElementById('btn-reset-params').addEventListener('click', () => {
+        state.params = { ...PRESETS.fsac_balanced };
+        state.activePreset = 'fsac_balanced';
+        syncAllInputs();
+        updatePresetHighlight();
+        resetTrackdriveCar();
+        recalculateAndRender();
+        showToast('已恢复默认参数');
+      });
+
+      const speeds = [0.5, 1.0, 2.0];
+      document.getElementById('btn-speed').addEventListener('click', (e) => {
+        const idx = (speeds.indexOf(state.simSpeed) + 1) % speeds.length;
+        state.simSpeed = speeds[idx];
+        e.currentTarget.textContent = state.simSpeed.toFixed(1) + 'x';
+        showToast(`仿真倍速：${state.simSpeed.toFixed(1)}x`);
+      });
+
+      document.getElementById('chk-fov').addEventListener('change', (e) => {
+        state.showFov = e.target.checked;
+        renderScene();
+      });
+      document.getElementById('chk-envelope').addEventListener('change', (e) => {
+        state.showEnvelope = e.target.checked;
+        renderScene();
+      });
+      document.getElementById('btn-play-pause').addEventListener('click', () => {
+        state.playing = !state.playing;
+        document.getElementById('play-icon').textContent = state.playing ? '❚❚' : '▶';
+        document.getElementById('play-text').textContent = state.playing ? '暂停' : '播放';
+      });
+      document.getElementById('btn-reset-sim').addEventListener('click', () => {
+        state.simTime = 0;
+        resetTrackdriveCar();
+        renderScene();
+        showToast('已重置仿真轨迹与撞桩计数');
+      });
+
+      resizeCanvas();
+      updateTabsUI();
+      updatePresetHighlight();
+      recalculateAndRender();
+
+      if (typeof ResizeObserver !== 'undefined') {
+        const ro = new ResizeObserver(() => { resizeCanvas(); renderScene(); });
+        ro.observe(canvas.parentElement);
+      }
+
+      requestAnimationFrame(tick);
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initApp);
+    } else {
+      initApp();
+    }
+  </script>
+</body>
+</html>
